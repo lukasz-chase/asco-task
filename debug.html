@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Collision Debug</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        padding: 20px;
+      }
+
+      .timeline {
+        position: relative;
+        width: 800px;
+        height: 600px;
+        border: 1px solid #ccc;
+      }
+
+      .event {
+        position: absolute;
+        border: 2px solid #4f8df5;
+        background: rgba(79, 141, 245, 0.15);
+        box-sizing: border-box;
+        border-radius: 4px;
+        padding: 4px;
+        font-size: 12px;
+      }
+
+      .event strong {
+        display: block;
+        font-size: 11px;
+      }
+
+      .grid-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: #eee;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Time collision debug</h2>
+    <div class="timeline" id="timeline"></div>
+
+    <script type="module">
+      import { parse } from "https://cdn.skypack.dev/date-fns";
+      import { resolveTimeCollisions } from "./dist/index.js";
+
+      function minutes(date) {
+        return date.getHours() * 60 + date.getMinutes();
+      }
+
+      const events = [
+        { id: "M", from: "11:45", to: "14:00" },
+        { id: "N", from: "11:45", to: "14:00" },
+        { id: "K", from: "10:45", to: "11:45" },
+        { id: "B", from: "08:30", to: "10:30" },
+        { id: "J", from: "10:15", to: "11:15" },
+        { id: "I", from: "10:00", to: "10:30" },
+        { id: "C", from: "08:30", to: "10:00" },
+        { id: "G", from: "09:30", to: "10:00" },
+        { id: "D", from: "09:15", to: "11:00" },
+        { id: "O", from: "12:00", to: "13:00" },
+        { id: "E", from: "09:15", to: "10:45" },
+        { id: "F", from: "09:15", to: "10:15" },
+        { id: "H", from: "10:00", to: "12:00" },
+        { id: "L", from: "11:15", to: "14:00" },
+        { id: "A", from: "08:30", to: "14:00" },
+        { id: "A", from: "08:30", to: "9:15" },
+      ];
+
+      const parsed = events.map((e) => ({
+        ...e,
+        dateFrom: parse(e.from, "HH:mm", new Date()),
+        dateTo: parse(e.to, "HH:mm", new Date()),
+      }));
+
+      const collisions = resolveTimeCollisions(parsed, (e) => ({
+        from: e.dateFrom,
+        to: e.dateTo,
+      }));
+
+      const container = document.getElementById("timeline");
+
+      const minTime = Math.min(...parsed.map((e) => minutes(e.dateFrom)));
+      const maxTime = Math.max(...parsed.map((e) => minutes(e.dateTo)));
+      const totalMinutes = maxTime - minTime;
+
+      for (const { item, left, width } of collisions) {
+        const el = document.createElement("div");
+        el.className = "event";
+
+        const top = ((minutes(item.dateFrom) - minTime) / totalMinutes) * 100;
+        const height =
+          ((minutes(item.dateTo) - minutes(item.dateFrom)) / totalMinutes) *
+          100;
+
+        el.style.top = `${top}%`;
+        el.style.height = `${height}%`;
+        el.style.left = `${left * 100}%`;
+        el.style.width = `${width * 100}%`;
+
+        el.innerHTML = `
+          <strong>${item.id}</strong>
+          ${item.from ?? ""}–${item.to ?? ""}
+        `;
+
+        container.appendChild(el);
+      }
+    </script>
+  </body>
+</html>

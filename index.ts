@@ -1,5 +1,10 @@
-import { getHours, getMinutes } from "date-fns";
-import { sortBy } from "lodash";
+function getHours(d: Date) {
+  return d.getHours();
+}
+
+function getMinutes(d: Date) {
+  return d.getMinutes();
+}
 
 interface TimeRange {
   from: Date;
@@ -40,16 +45,27 @@ function groupByCollisions<T>(
   const groups: T[][] = [];
   groups[0] = [];
 
-  if (array.length > 0) {
-    groups[0].push(array[0]);
+  /**
+   * Sortujemy po czasie rozpoczęcia, a jeśli czas rozpoczęcia jest taki sam, sortujemy po czasie zakonczenia.
+   */
+  const sorted = [...array].sort((a, b) => {
+    const startA = getTimeRange(a).from.getTime();
+    const startB = getTimeRange(b).from.getTime();
+    if (startA !== startB) return startA - startB;
 
-    for (let itemIndex = 1, l = array.length; itemIndex < l; ++itemIndex) {
-      const item = array[itemIndex];
+    return getTimeRange(b).to.getTime() - getTimeRange(a).to.getTime();
+  });
+
+  if (sorted.length > 0) {
+    groups[0].push(sorted[0]);
+
+    for (let itemIndex = 1, l = sorted.length; itemIndex < l; ++itemIndex) {
+      const item = sorted[itemIndex];
 
       let hasCollision = false;
       let prevItemIndex = itemIndex - 1;
       do {
-        const prevItem = array[prevItemIndex];
+        const prevItem = sorted[prevItemIndex];
 
         if (isCollides(getTimeRange(item), getTimeRange(prevItem))) {
           let hasGroup = false;
@@ -104,8 +120,7 @@ export function resolveTimeCollisions<T>(
   getTimeRange: (item: T) => TimeRange,
 ): CollisionItem<T>[] {
   return groupByCollisions(array, getTimeRange).flatMap((group) => {
-    const sortedGroup = sortBy(group, (item) => getTimeRange(item).from);
-    const columns = groupByColumns(sortedGroup, getTimeRange);
+    const columns = groupByColumns(group, getTimeRange);
 
     const width = 1 / columns.length;
 
